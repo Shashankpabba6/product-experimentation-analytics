@@ -7,6 +7,8 @@ import pandas as pd
 from . import stats as st
 
 ALPHA = 0.05
+# pre-registered non-inferiority margin for the guardrail: opt-outs may rise by at most 2pp
+GUARDRAIL_MARGIN = 0.02
 
 
 def readout(users: pd.DataFrame) -> dict:
@@ -74,7 +76,7 @@ def _decide(r: dict) -> str:
         return "INVALID - sample ratio mismatch, investigate assignment before reading results"
     prim = r["primary"]["cuped"]
     bad_seg = [s["device"] for s in r["by_device"] if s["opt_out_p_holm"] < ALPHA
-               and s["opt_out_treatment"] > s["opt_out_control"]]
+               and s["opt_out_treatment"] - s["opt_out_control"] > GUARDRAIL_MARGIN]
     if prim["p_value"] < ALPHA and prim["abs_diff"] > 0 and bad_seg:
         return (f"SHIP WITH FIX - positive primary effect, but guardrail breached on {', '.join(bad_seg)}; "
                 f"ship to other platforms, fix and re-test {', '.join(bad_seg)}")
