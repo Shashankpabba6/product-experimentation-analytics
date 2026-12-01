@@ -85,6 +85,19 @@ def _decide(r: dict) -> str:
     return "DON'T SHIP - no detectable improvement on the primary metric"
 
 
+def window_effects(daily: pd.DataFrame) -> dict:
+    """Mean daily relative difference in a few windows around the test."""
+    d = daily_effect(daily)
+    dt = pd.to_datetime(d.activity_date)
+    win = {
+        "pre": (dt < "2026-09-14"),
+        "week1": (dt >= "2026-09-14") & (dt < "2026-09-21"),
+        "weeks2_4": (dt >= "2026-09-21") & (dt <= "2026-10-11"),
+        "post": (dt > "2026-10-11"),
+    }
+    return {k: float(d.loc[m, "rel_diff"].mean()) for k, m in win.items()}
+
+
 def daily_effect(daily: pd.DataFrame) -> pd.DataFrame:
     p = daily.pivot(index="activity_date", columns="variant", values="lessons_per_user")
     p["rel_diff"] = p["treatment"] / p["control"] - 1
