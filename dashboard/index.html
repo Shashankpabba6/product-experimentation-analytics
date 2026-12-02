@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lingo Product Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --ink: #1d2433; --muted: #6b7385; --line: #e4e7ec;
+    --blue: #3b6ea5; --orange: #e07b39; --green: #2e8b57; --red: #c0392b; --grey: #9aa0a6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #11141a; --card: #1a1f28; --ink: #e8eaf0; --muted: #98a0b3; --line: #2a303c; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 Inter, system-ui, sans-serif; }
+  header { padding: 24px 16px 8px; max-width: 1200px; margin: 0 auto; }
+  header h1 { margin: 0; font-size: 22px; }
+  header p { margin: 4px 0 0; color: var(--muted); }
+  nav { max-width: 1200px; margin: 0 auto; padding: 8px 16px; display: flex; gap: 8px; flex-wrap: wrap; }
+  nav button { border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 7px 14px;
+               border-radius: 999px; cursor: pointer; font: inherit; }
+  nav button.active { background: var(--blue); border-color: var(--blue); color: #fff; }
+  main { max-width: 1200px; margin: 0 auto; padding: 8px 16px 40px; }
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(12, 1fr); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; min-width: 0; }
+  .card h3 { margin: 0 0 10px; font-size: 14px; font-weight: 600; }
+  .span-3 { grid-column: span 3; } .span-4 { grid-column: span 4; } .span-6 { grid-column: span 6; }
+  .span-8 { grid-column: span 8; } .span-12 { grid-column: span 12; }
+  @media (max-width: 900px) { .span-3 { grid-column: span 6; } .span-4, .span-6, .span-8 { grid-column: span 12; } }
+  @media (max-width: 520px) { .span-3 { grid-column: span 12; } }
+  .kpi .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+  .kpi .value { font-size: 26px; font-weight: 700; margin-top: 4px; }
+  .kpi .delta { font-size: 12px; margin-top: 2px; }
+  .up { color: var(--green); } .down { color: var(--red); }
+  .chart { position: relative; height: 280px; }
+  .table-wrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--muted); font-weight: 500; }
+  .heat td { text-align: center; font-size: 11px; padding: 4px; border: none; }
+  .banner { padding: 14px 16px; border-radius: 10px; font-weight: 600; border-left: 5px solid var(--orange);
+            background: color-mix(in srgb, var(--orange) 12%, var(--card)); }
+  .note { color: var(--muted); font-size: 12px; margin-top: 8px; }
+  section { display: none; } section.active { display: block; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Lingo: product dashboard</h1>
+  <p id="sub">Loading…</p>
+</header>
+<nav>
+  <button data-tab="overview" class="active">Overview</button>
+  <button data-tab="growth">Funnel &amp; retention</button>
+  <button data-tab="experiment">Experiment: streak reminders</button>
+</nav>
+<main>
+  <section id="overview" class="active">
+    <div class="grid" id="kpis"></div>
+    <div class="grid" style="margin-top:14px">
+      <div class="card span-8"><h3>MRR, cash revenue &amp; paying share of MAU</h3><div class="chart"><canvas id="revChart"></canvas></div></div>
+      <div class="card span-4"><h3>Engagement segments: share of users vs revenue</h3><div class="chart"><canvas id="segChart"></canvas></div></div>
+    </div>
+  </section>
+
+  <section id="growth">
+    <div class="grid">
+      <div class="card span-12"><h3>Activation funnel by channel (% of signups)</h3><div class="chart"><canvas id="funnelChart"></canvas></div></div>
+      <div class="card span-12"><h3>Weekly cohort retention (% doing a lesson in week N)</h3>
+        <div class="table-wrap"><table class="heat" id="heat"></table></div>
+        <div class="note">Orange line = onboarding v2 launch (Aug 3).</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="experiment">
+    <div class="banner" id="decision"></div>
+    <div class="grid" style="margin-top:14px">
+      <div class="card span-12"><h3>Results</h3><div class="table-wrap"><table id="expTable"></table></div>
+        <div class="note" id="srm"></div></div>
+      <div class="card span-6"><h3>Lessons lift by device (CUPED, %)</h3><div class="chart"><canvas id="devChart"></canvas></div></div>
+      <div class="card span-6"><h3>Push opt-out rate by device (%): guardrail</h3><div class="chart"><canvas id="optChart"></canvas></div></div>
+      <div class="card span-12"><h3>Treatment vs control, lessons per user (7-day rolling relative diff, %)</h3><div class="chart"><canvas id="dailyChart"></canvas></div></div>
+    </div>
+  </section>
+</main>
+
+<script>
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const pct = (x, d = 1) => x == null ? "–" : (x * 100).toFixed(d) + "%";
+const money = x => "$" + Math.round(x).toLocaleString();
+
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("active", x === b));
+  document.querySelectorAll("section").forEach(s => s.classList.toggle("active", s.id === b.dataset.tab));
+});
+
+function kpi(label, value, cur, prev, goodUp = true, fmt = v => v) {
+  const d = cur - prev, up = d >= 0, good = up === goodUp;
+  const rel = prev ? (d / Math.abs(prev)) : 0;
+  return `<div class="card kpi span-3"><div class="label">${label}</div><div class="value">${value}</div>
+    <div class="delta ${good ? "up" : "down"}">${up ? "▲" : "▼"} ${pct(Math.abs(rel))} vs last month</div></div>`;
+}
+
+fetch("data.json").then(r => r.json()).then(D => {
+  Chart.defaults.color = css("--muted");
+  Chart.defaults.borderColor = css("--line");
+  Chart.defaults.font.family = "Inter, system-ui, sans-serif";
+  const C = { blue: css("--blue"), orange: css("--orange"), green: css("--green"), red: css("--red"), grey: css("--grey") };
+  const k = D.kpis;
+  document.getElementById("sub").textContent = `Simulated freemium language app · data through Oct 2026 · generated ${D.generated}`;
+  document.getElementById("kpis").innerHTML =
+    kpi("MRR", money(k.mrr), k.mrr, k.mrr_prev) +
+    kpi("Monthly active users", k.mau.toLocaleString(), k.mau, k.mau_prev) +
+    kpi("Paying share of MAU", pct(k.paying_share), k.paying_share, k.paying_share_prev) +
+    kpi("Subscription churn", pct(k.sub_churn), k.sub_churn, k.sub_churn_prev, false);
+
+  // revenue
+  new Chart(revChart, {
+    data: {
+      labels: D.revenue.map(r => r.month),
+      datasets: [
+        { type: "bar", label: "MRR", data: D.revenue.map(r => r.mrr_eom), backgroundColor: C.blue, yAxisID: "y" },
+        { type: "line", label: "Cash revenue", data: D.revenue.map(r => r.cash_revenue), borderColor: C.orange, backgroundColor: C.orange, yAxisID: "y" },
+        { type: "line", label: "Paying % of MAU", data: D.revenue.map(r => r.paying_share_of_mau * 100), borderColor: C.green, borderDash: [5, 4], yAxisID: "y2" },
+      ]
+    },
+    options: { maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
+      scales: { y: { ticks: { callback: v => "$" + v / 1000 + "k" } }, y2: { position: "right", grid: { display: false }, ticks: { callback: v => v + "%" } } } }
+  });
+
+  const segU = D.segments.reduce((a, s) => a + s.users, 0), segR = D.segments.reduce((a, s) => a + s.revenue, 0);
+  new Chart(segChart, {
+    type: "bar",
+    data: { labels: D.segments.map(s => s.segment),
+      datasets: [{ label: "% users", data: D.segments.map(s => s.users / segU * 100), backgroundColor: C.blue },
+                 { label: "% revenue", data: D.segments.map(s => s.revenue / segR * 100), backgroundColor: C.orange }] },
+    options: { indexAxis: "y", maintainAspectRatio: false, scales: { x: { ticks: { callback: v => v + "%" } } } }
+  });
+
+  // funnel
+  const steps = [["onboarding_rate", "Onboarded"], ["first_lesson_rate", "First lesson"], ["activation_rate", "Activated"], ["paid_30d_rate", "Paid ≤30d"]];
+  const palette = [C.blue, C.orange, C.green, C.red, C.grey];
+  new Chart(funnelChart, {
+    type: "bar",
+    data: { labels: steps.map(s => s[1]),
+      datasets: D.funnel.map((f, i) => ({ label: f.segment, data: steps.map(s => f[s[0]] * 100), backgroundColor: palette[i % 5] })) },
+    options: { maintainAspectRatio: false, scales: { y: { ticks: { callback: v => v + "%" } } } }
+  });
+
+  // retention heatmap
+  const R = D.retention;
+  let h = "<tr><th>cohort</th>" + R.weeks.slice(1).map(w => `<th>W${w}</th>`).join("") + "</tr>";
+  R.values.forEach((row, i) => {
+    const border = R.cohorts[i] === "Aug 03" ? ` style="border-top:2px solid ${C.orange}"` : "";
+    h += `<tr${border}><td>${R.cohorts[i]}</td>` + row.slice(1).map(v => {
+      if (v == null) return "<td></td>";
+      const a = Math.min(1, v / 0.65);
+      return `<td style="background:rgba(59,110,165,${a.toFixed(2)});color:${a > .6 ? "#fff" : "inherit"}">${(v * 100).toFixed(0)}</td>`;
+    }).join("") + "</tr>";
+  });
+  heat.innerHTML = h;
+
+  // experiment
+  const E = D.experiment;
+  decision.textContent = "Decision: " + E.decision;
+  const rows = [
+    ["Lessons / user (raw)", E.primary.raw], ["Lessons / user (CUPED)", E.primary.cuped],
+    ...E.secondary.map(s => [s.metric.replaceAll("_", " "), s]), ["Guardrail: push opt-out", E.guardrail]
+  ];
+  const isRate = m => m.metric.includes("rate") || m.metric.includes("conversion");
+  const f = (m, v) => isRate(m) ? pct(v, 2) : v.toFixed(2);
+  expTable.innerHTML = "<tr><th>metric</th><th>control</th><th>treatment</th><th>lift</th><th>95% CI (abs)</th><th>p</th></tr>" +
+    rows.map(([name, m]) => `<tr><td>${name}</td><td>${f(m, m.control_mean)}</td><td>${f(m, m.treatment_mean)}</td>
+      <td class="${m.rel_lift >= 0 ? "up" : "down"}">${pct(m.rel_lift)}</td>
+      <td>[${f(m, m.ci_low)}, ${f(m, m.ci_high)}]</td><td>${m.p_value < 0.0001 ? "<0.0001" : m.p_value.toFixed(4)}</td></tr>`).join("");
+  srm.textContent = `SRM check: ${E.srm.n_control.toLocaleString()} control vs ${E.srm.n_treatment.toLocaleString()} treatment, p = ${E.srm.p_value.toFixed(3)} (${E.srm.srm_detected ? "MISMATCH" : "OK"}). CUPED removed ${pct(E.primary.variance_reduction, 0)} of the variance.`;
+
+  const devs = E.by_device.map(d => d.device);
+  new Chart(devChart, {
+    type: "bar",
+    data: { labels: devs, datasets: [{ label: "lift %", data: E.by_device.map(d => d.lessons_lift * 100),
+      backgroundColor: E.by_device.map(d => d.lessons_lift > 0.005 ? C.green : C.red) }] },
+    options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { ticks: { callback: v => v + "%" } } } }
+  });
+  new Chart(optChart, {
+    type: "bar",
+    data: { labels: devs, datasets: [
+      { label: "control", data: E.by_device.map(d => d.opt_out_control * 100), backgroundColor: C.grey },
+      { label: "treatment", data: E.by_device.map(d => d.opt_out_treatment * 100), backgroundColor: C.orange }] },
+    options: { maintainAspectRatio: false, scales: { y: { ticks: { callback: v => v + "%" } } } }
+  });
+  new Chart(dailyChart, {
+    type: "line",
+    data: { labels: E.daily.map(d => d.date.slice(5)),
+      datasets: [{ label: "treatment vs control", data: E.daily.map(d => d.rel_7d == null ? null : d.rel_7d * 100),
+        borderColor: C.blue, pointRadius: 0, tension: .25 }] },
+    options: { maintainAspectRatio: false, plugins: { legend: { display: false } },
+      scales: { y: { ticks: { callback: v => v + "%" } }, x: { ticks: { maxTicksLimit: 12 } } } }
+  });
+}).catch(e => { document.getElementById("sub").textContent = "Could not load data.json: run `python -m analysis.report` first. " + e; });
+</script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+services:
+  # simulates the data, runs every SQL/stats analysis, writes figures + insights + dashboard data
+  analysis:
+    build: .
+    image: lingo-analytics:latest
+    volumes:
+      - ./data:/app/data
+      - ./reports:/app/reports
+      - ./dashboard:/app/dashboard
+
+  # serves the dashboard on http://localhost:8080 once the analysis has finished
+  dashboard:
+    image: nginx:1.27-alpine
+    depends_on:
+      analysis:
+        condition: service_completed_successfully
+    ports:
+      - "8080:80"
+    volumes:
+      - ./dashboard:/usr/share/nginx/html:ro
+
+  tests:
+    image: lingo-analytics:latest
+    command: ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider"]
+    profiles: ["tools"]
