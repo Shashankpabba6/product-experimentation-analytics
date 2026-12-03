@@ -1,6 +1,6 @@
 # Lingo - product & experiment readout
 
-_Generated 2026-12-01 by `python -m analysis.report`. All numbers below are computed, not typed in._
+_Generated 2026-12-03 by `python -m analysis.report`. All numbers below are computed, not typed in._
 
 ## TL;DR
 
